@@ -244,7 +244,7 @@ describeEmbeddedPostgres("applyPendingMigrations", () => {
   );
 
   it(
-    "applies all migrations with 0306 last and reconciles its already-applied DDL",
+    "applies all migrations with 0514 last and reconciles its already-applied DDL",
     async () => {
       const connectionString = await createTempDatabase();
 
@@ -253,7 +253,7 @@ describeEmbeddedPostgres("applyPendingMigrations", () => {
       const sql = postgres(connectionString, { max: 1, onnotice: () => {} });
       try {
         const ssoMigrationHash = await migrationHash(
-          "0306_sso_instance_settings.sql",
+          "0514_exotic_caretaker.sql",
         );
 
         // createTempDatabase bootstraps an empty embedded database with every
@@ -261,7 +261,7 @@ describeEmbeddedPostgres("applyPendingMigrations", () => {
         const journal = JSON.parse(await fs.promises.readFile(
           new URL("./migrations/meta/_journal.json", import.meta.url), "utf8",
         )) as { entries: Array<{ idx: number; tag: string; when: number }> };
-        expect(journal.entries.at(-1)).toMatchObject({ idx: 306, tag: "0306_sso_instance_settings" });
+        expect(journal.entries.at(-1)).toMatchObject({ idx: 514, tag: "0514_exotic_caretaker" });
         expect(journal.entries.at(-1)!.when).toBeGreaterThan(journal.entries.at(-2)!.when);
         const expectedHashes = await Promise.all(
           journal.entries.map((entry) => migrationHash(`${entry.tag}.sql`)),
@@ -273,8 +273,8 @@ describeEmbeddedPostgres("applyPendingMigrations", () => {
         expect(history.at(-1)?.hash).toBe(ssoMigrationHash);
 
         // Simulate the upgrade path: an existing installation whose "sso"
-        // column already exists but whose history row for 0306 is missing.
-        // Deleting 0306's history row here reproduces that state (0306's DDL
+        // column already exists but whose history row for 0514 is missing.
+        // Deleting 0514's history row here reproduces that state (0514's DDL
         // already ran once via applyPendingMigrations() above, so the column
         // exists, but its history row is what reconcilePendingMigrationHistory()
         // must repair without re-running the ALTER TABLE).
