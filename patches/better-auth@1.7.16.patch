@@ -1,0 +1,48 @@
+diff --git a/dist/plugins/generic-oauth/index.mjs b/dist/plugins/generic-oauth/index.mjs
+index 8615d9a53a3a71d4902e3900001b80a2bf104983..e331d30514d2b99a2cb432ac74ccb6f442fd2860 100644
+--- a/dist/plugins/generic-oauth/index.mjs
++++ b/dist/plugins/generic-oauth/index.mjs
+@@ -47,6 +47,7 @@ async function fetchDiscovery(url, headers, timeout) {
+ 	const result = await betterFetch(url, {
+ 		method: "GET",
+ 		headers,
++		timeout,
+ 		signal: timeout ? AbortSignal.timeout(timeout) : void 0
+ 	});
+ 	if (result.error || !result.data) return null;
+@@ -108,7 +109,7 @@ const genericOAuth = (options) => {
+ 			let isOidc = false;
+ 			let idTokenConfig;
+ 			if (c.discoveryUrl) {
+-				const discovered = await fetchDiscovery(c.discoveryUrl, c.discoveryHeaders, discoveryTimeout).catch((err) => {
++				const discovered = await fetchDiscovery(c.discoveryUrl, c.discoveryHeaders, c.discoveryFetchOptions?.timeout ?? discoveryTimeout).catch((err) => {
+ 					ctx.logger.error(`Discovery fetch failed for "${c.providerId}": ${err}`);
+ 					return null;
+ 				});
+@@ -129,7 +130,7 @@ const genericOAuth = (options) => {
+ 							continue;
+ 						}
+ 						idTokenConfig = {
+-							jwks: createRemoteJWKSet(jwksUrl),
++							jwks: createRemoteJWKSet(jwksUrl, c.discoveryFetchOptions?.timeout !== void 0 ? { timeoutDuration: c.discoveryFetchOptions.timeout } : void 0),
+ 							issuer: discovered.issuer,
+ 							audience: c.clientId,
+ 							algorithms: isOidc ? signingAlgs : void 0
+diff --git a/dist/plugins/generic-oauth/types.d.mts b/dist/plugins/generic-oauth/types.d.mts
+index 8109668a14c828f9da3c8c4e982a77779897ed70..9e16f34fc8adadea3cbb6dae79f250a62eb5211b 100644
+--- a/dist/plugins/generic-oauth/types.d.mts
++++ b/dist/plugins/generic-oauth/types.d.mts
+@@ -215,6 +215,13 @@ export interface GenericOAuthConfig<ID extends string = string> {
+    * Useful for providers like Epic that require specific headers (e.g., Epic-Client-ID).
+    */
+   discoveryHeaders?: Record<string, string> | undefined;
++  /**
++   * Timeout in milliseconds for discovery and remote JWKS requests.
++   * When omitted, the fetch libraries retain their default timeout behavior.
++   */
++  discoveryFetchOptions?: {
++    timeout?: number;
++  };
+   /**
+    * Custom headers to include in the authorization request.
+    * Useful for providers like Qonto that require specific headers (e.g., X-Qonto-Staging-Token for local development).

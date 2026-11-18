@@ -358,6 +358,7 @@ function buildTestConfig(overrides: Record<string, unknown> = {}) {
     authBaseUrlMode: "auto",
     authPublicBaseUrl: undefined,
     authDisableSignUp: false,
+    ssoProviders: [],
     databaseMode: "postgres",
     databaseUrl: "postgres://paperclip:paperclip@127.0.0.1:5432/paperclip",
     embeddedPostgresDataDir: "/tmp/paperclip-test-db",
@@ -689,9 +690,34 @@ vi.mock("../services/skill-version-retention.js", () => ({
   })),
 }));
 
+vi.mock("../services/instance-settings.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../services/instance-settings.js")>();
+  return {
+    ...actual,
+    instanceSettingsService: vi.fn((...args: Parameters<typeof actual.instanceSettingsService>) => ({
+      ...actual.instanceSettingsService(...args),
+      getSso: vi.fn(async () => ({ enabled: false, providers: [] })),
+      updateSso: vi.fn(),
+      getExperimental: vi.fn(async () => ({})),
+    })),
+  };
+});
+
 vi.mock("../auth/better-auth.js", () => ({
   createBetterAuthHandler: vi.fn(() => undefined),
   createBetterAuthInstance: createBetterAuthInstanceMock,
+  // Mirror the real manager: it builds its auth instance via
+  // createBetterAuthInstance, so assertions on createBetterAuthInstanceMock
+  // keep observing (db, config, trustedOrigins) through the manager path.
+  createBetterAuthManager: vi.fn((db: unknown, config: unknown, trustedOrigins: unknown) => {
+    (createBetterAuthInstanceMock as (...args: unknown[]) => unknown)(db, config, trustedOrigins);
+    return {
+      handler: vi.fn(),
+      resolveSession: vi.fn(async () => null),
+      resolveSessionFromHeaders: vi.fn(async () => null),
+      rebuild: vi.fn(),
+    };
+  }),
   deriveAuthTrustedOrigins: deriveAuthTrustedOriginsMock,
   resolveBetterAuthSession: vi.fn(async () => null),
   resolveBetterAuthSessionFromHeaders: vi.fn(async () => null),
