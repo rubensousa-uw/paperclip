@@ -547,10 +547,9 @@ export function instanceSettingsService(db: Db, options: InstanceSettingsService
       defaultEnvironmentId: row.defaultEnvironmentId ?? null,
       general: toGeneralView(row.general),
       experimental: toExperimentalView(row.experimental),
-      sso: normalizeSsoSettings(row.sso),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
-    } as InstanceSettings;
+    };
   }
   async function getOrCreateRow(runner: InstanceSettingsWriteDb = db) {
     const existing = await runner
@@ -746,7 +745,7 @@ export function instanceSettingsService(db: Db, options: InstanceSettingsService
       return normalizeSsoSettings(row.sso);
     },
 
-    updateSso: async (patch: PatchInstanceSsoSettings): Promise<InstanceSettings> => {
+    updateSso: async (patch: PatchInstanceSsoSettings): Promise<{ id: string; sso: InstanceSsoSettings }> => {
       const current = await getOrCreateRow();
       const currentSso = normalizeSsoSettings(current.sso);
       const nextSso = normalizeSsoSettings({ ...currentSso, ...patch });
@@ -759,7 +758,8 @@ export function instanceSettingsService(db: Db, options: InstanceSettingsService
         })
         .where(eq(instanceSettings.id, current.id))
         .returning();
-      return toInstanceSettings(updated ?? current);
+      const saved = updated ?? current;
+      return { id: saved.id, sso: normalizeSsoSettings(saved.sso) };
     },
 
     listCompanyIds: async (): Promise<string[]> =>

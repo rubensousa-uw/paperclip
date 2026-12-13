@@ -694,7 +694,7 @@ describe("instance settings routes", () => {
     expect(mockLogActivity).toHaveBeenCalledTimes(2);
   });
 
-  it("preserves stored SSO providers when enabling SSO and applying an empty patch", async () => {
+  async function storedSsoFixture() {
     const { instanceSettingsService } = await vi.importActual<
       typeof import("../services/instance-settings.js")
     >("../services/instance-settings.js");
@@ -702,7 +702,7 @@ describe("instance settings routes", () => {
       providerId: "keycloak",
       type: "keycloak",
       clientId: "client",
-      clientSecret: "secret",
+      clientSecret: "test-only-sso-value",
       issuer: "https://idp.example.com/realms/main",
     }];
     const row = {
@@ -728,10 +728,38 @@ describe("instance settings routes", () => {
       }),
     } as unknown as Db;
     const service = instanceSettingsService(db, { runtimeEnv: {} });
+    return { service, row, providers, persistedSets };
+  }
+
+  it.each([false, true])("excludes SSO from instance settings when SSO is enabled=%s", async (enabled) => {
+    const { service, row, providers } = await storedSsoFixture();
+    row.sso.enabled = enabled;
+    mockInstanceSettingsService.get.mockImplementationOnce(service.get);
+    mockInstanceSettingsService.update.mockImplementationOnce(service.update);
+    const member = createApp({
+      type: "board", userId: "user-1", source: "session", isInstanceAdmin: false, companyIds: ["company-1"],
+    });
+    const admin = createApp(localAdminActor());
+    const read = await request(member).get("/api/instance/settings").expect(200);
+    const write = await request(admin).patch("/api/instance/settings").send({}).expect(200);
+
+    for (const response of [read, write]) {
+      expect(Object.keys(response.body).sort()).toEqual([
+        "createdAt", "defaultEnvironmentId", "experimental", "general", "id", "updatedAt",
+      ]);
+      expect(response.text).not.toContain(providers[0]!.clientSecret);
+    }
+    mockInstanceSettingsService.getSso.mockImplementationOnce(service.getSso);
+    const settings = await request(admin).get("/api/instance/settings/sso").expect(200);
+    expect(settings.body).toEqual({ enabled, providers });
+  });
+
+  it("preserves stored SSO providers when enabling SSO and applying an empty patch", async () => {
+    const { service, row, providers, persistedSets } = await storedSsoFixture();
 
     for (const patch of [{ enabled: true }, {}]) {
       const updated = await service.updateSso(patchInstanceSsoSettingsSchema.parse(patch));
-      expect(updated.sso).toEqual({ enabled: true, providers });
+      expect(updated).toEqual({ id: row.id, sso: { enabled: true, providers } });
       expect(row.sso).toEqual({ enabled: true, providers });
       expect(persistedSets.at(-1)?.sso).toEqual({ enabled: true, providers });
     }
