@@ -1,11 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
   instanceExperimentalSettingsSchema,
+  instanceSettingsSchema,
   instanceSsoSettingsSchema,
   patchInstanceExperimentalSettingsSchema,
   instanceExperimentalSettingsWithManagedSchema,
   patchInstanceSsoSettingsSchema,
 } from "./instance.js";
+
+it("keeps SSO out of the general instance settings schema", () => {
+  const settings = {
+    id: "00000000-0000-4000-8000-000000000001",
+    defaultEnvironmentId: null,
+    general: {},
+    experimental: {},
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  expect(instanceSettingsSchema.safeParse(settings).success).toBe(true);
+  expect(instanceSettingsSchema.safeParse({ ...settings, sso: { enabled: false, providers: [] } }).success).toBe(false);
+});
 
 describe("instance experimental settings validators", () => {
   it("defaults legacy composer submission off and accepts only explicit boolean patches", () => {

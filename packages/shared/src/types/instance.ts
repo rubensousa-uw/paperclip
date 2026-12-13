@@ -245,7 +245,6 @@ export interface InstanceSettings {
   defaultEnvironmentId: string | null;
   general: InstanceGeneralSettings;
   experimental: InstanceExperimentalSettingsWithManaged;
-  sso: InstanceSsoSettings;
   createdAt: Date;
   updatedAt: Date;
 }
